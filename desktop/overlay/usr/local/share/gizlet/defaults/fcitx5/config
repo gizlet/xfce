@@ -1,0 +1,7 @@
+[Hotkey/TriggerKeys]
+0=Control+space
+
+[Behavior]
+ActiveByDefault=False
+ShowFirstInputMethodInformation=False
+PreloadInputMethod=False

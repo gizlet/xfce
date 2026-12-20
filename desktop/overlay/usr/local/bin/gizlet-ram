@@ -1,0 +1,77 @@
+#!/bin/sh
+# Genmon 4.1 invokes this every second. Keep the steady state to shell builtins.
+# The optional directory is for offline playback of captured samples.
+data=${1:-/run/gizlet}
+case ${LANG:-} in zh*) chinese=1;; *) chinese=0;; esac
+
+# Reject empty, non-decimal, octal-looking and excessively large operands
+# before doing shell arithmetic. Treat missing/torn samples as unavailable.
+number() {
+    case $1 in ''|*[!0-9]*|0?*) return 1;; esac
+    [ "${#1}" -le 16 ]
+}
+
+badge='RAM —'
+color='#e0e5d9'
+notice=''
+high=0
+if [ "$chinese" = 1 ]; then
+    tip='暂无桌面内存数据。点击查看存储空间。'
+else
+    tip='Session memory unavailable. Click for storage.'
+fi
+if [ -r "$data/metrics" ] && read -r used limit maximum extra < "$data/metrics" &&
+   [ -z "$extra" ] && number "$used" && number "$limit" && number "$maximum" &&
+   [ "$limit" -gt 0 ] && [ "$limit" -le "$maximum" ]; then
+    pct=$(( (100 * used + maximum / 2) / maximum ))
+    [ "$pct" -lt 100 ] || pct=100
+    badge="RAM $pct%"
+    color='#c9ed9a'
+    [ "$used" -lt "$limit" ] || high=1
+    detail="$((used / 1048576)) / $((maximum / 1048576)) MiB"
+    if [ "$chinese" = 1 ]; then
+        tip="桌面内存 $detail · $((limit / 1048576)) MiB 时开始回收。点击查看存储空间。"
+    else
+        tip="Session memory $detail · Reclaim starts at $((limit / 1048576)) MiB. Click for storage."
+    fi
+fi
+pressure=''
+if [ -r "$data/pressure" ]; then read -r pressure < "$data/pressure" || :; fi
+case $pressure in
+    exiting)
+        color='#ffac82'
+        if [ "$chinese" = 1 ]; then notice='正在退出'; else notice='Closing'; fi ;;
+    reclaimed)
+        color='#ffcf81'
+        if [ "$chinese" = 1 ]; then notice='内存不足，已关闭应用'; else notice='App closed'; fi ;;
+    *)
+        if [ "$high" = 1 ] || [ "$pressure" = high ]; then
+            color='#ffcf81'
+            if [ "$chinese" = 1 ]; then notice='内存紧张，请保存'; else notice='Save work'; fi
+        fi ;;
+esac
+if [ -z "$notice" ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -r "$XDG_RUNTIME_DIR/gizlet-detached" ] &&
+   read -r until_time < "$XDG_RUNTIME_DIR/gizlet-detached" && number "$until_time" &&
+   read -r uptime idle < /proc/uptime && [ "${uptime%%.*}" -lt "$until_time" ]; then
+    if [ "$chinese" = 1 ]; then notice='设备已断开'; else notice='Drive removed'; fi
+fi
+if [ -n "$notice" ]; then badge="$badge · $notice"; fi
+printf '<txt><span foreground="#153a33" background="%s" weight="bold"> %s </span></txt>' "$color" "$badge"
+printf '<txtclick>/usr/local/bin/gizlet-desktop</txtclick><tool>%s</tool>\n' "$tip"
+
+# Detect mount changes even if a drive is replaced at the same path. Only run
+# the bookmark writer on a change, never a Python/GTK process at each tick.
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -r /proc/self/mountinfo ] && [ "$#" = 0 ]; then
+    old=''
+    state=$XDG_RUNTIME_DIR/gizlet-volumes
+    if [ -r "$state" ]; then read -r old < "$state" || :; fi
+    current=''
+    while read -r id parent device root point rest; do
+        case $point in
+            /media/*/*) continue ;;
+            /media/tf1|/media/tf2|/media/home|/media/shared|/media/usb-sd*|/media/exchange-tf2)
+                current="$current$id:$point," ;;
+        esac
+    done < /proc/self/mountinfo
+    if [ "$current" != "$old" ]; then /usr/local/bin/gizlet-desktop refresh; fi
+fi

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Storage & desktop
+Name[zh_CN]=存储与桌面
+Comment=Check space, eject drives, view controls or reset Debian
+Comment[zh_CN]=查看空间、安全弹出设备、了解按键或重置 Debian
+Exec=/usr/local/bin/gizlet-desktop
+Icon=drive-harddisk
+Categories=Settings;System;
