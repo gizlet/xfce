@@ -1,7 +1,7 @@
 """Keep GTK out of session setup and hotplug updates."""
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 from time import monotonic
 
 import session

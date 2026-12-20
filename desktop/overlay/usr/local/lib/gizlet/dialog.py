@@ -6,10 +6,9 @@ from threading import Thread
 import gi
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import GLib, Gtk
-
-from session import REMOVABLE, mounted_media, tr, volume_name
 import storage
+from gi.repository import GLib, Gtk
+from session import REMOVABLE, mounted_media, tr, volume_name
 
 
 def label(text, style=None):

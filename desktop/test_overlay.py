@@ -3,14 +3,14 @@ import configparser
 import io
 import json
 import os
-from pathlib import Path
 import struct
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent / 'overlay'
@@ -190,6 +190,13 @@ class Storage(TemporaryTest):
         sample = os.statvfs_result((4096, 4096, 100, 40, 35, 0, 0, 0, 0, 255))
         with patch('os.statvfs', return_value=sample):
             self.assertEqual(storage.space('/'), (409600, 245760, 143360))
+
+    def test_missing_or_malformed_eject_response(self):
+        with patch.dict(os.environ, GIZLET_HOST_SOCK=''):
+            self.assertFalse(storage.eject('tf2', '42'))
+        for invalid in [b'', b'{}', b'[]\n', b'X' * storage.LIMIT + b'\n']:
+            with self.assertRaises((ValueError, TypeError)):
+                storage.read_message(io.BytesIO(invalid))
 
     def test_safe_eject_requires_current_drive_and_host_acknowledgement(self):
         class Exchange(io.BytesIO):
