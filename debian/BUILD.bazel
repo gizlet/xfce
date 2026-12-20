@@ -1,5 +1,5 @@
 load("@gizlet_os//devops/bazel/debian:defs.bzl", "debian_rootfs")
-load("//bazel:image.bzl", "desktop_image", "desktop_screenshots")
+load("//bazel:image.bzl", "desktop_stage")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -11,33 +11,51 @@ debian_rootfs(
     debs = "@bookworm//:debs",
 )
 
-desktop_image(
-    name = "desktop",
-    image = "desktop.sqfs",
-    meta = "desktop-meta.json",
-    mirror = "@trixie//:mirror",
-    overlay = "//:desktop_overlay",
-    root = ":build_root",
+# Cache the signed install separately. Session and wallpaper edits should only
+# rerun the final assembly, and kept owners must still be guest IDs at this step.
+desktop_stage(
+    name = "base",
     srcs = [
-        "build_image.sh",
         "configure.py",
-        "install_overlay.py",
-        "owners.py",
         "packages.json",
         "packages.lock.json",
         "//:scripts/update_lock.py",
     ],
+    outs = ["desktop-base.sqfs", "desktop-base.json"],
+    mirror = "@trixie//:mirror",
+    mnemonic = "XfceBase",
+    progress_message = "Installing signed Debian trixie ARM64 packages into %{output}",
+    root = ":build_root",
+    script = "build_base.sh",
 )
 
-desktop_screenshots(
-    name = "screenshots",
-    image = ":desktop.sqfs",
-    pngs = ["screenshot-%d.png" % n for n in [1, 2, 3]],
-    root = ":build_root",
+desktop_stage(
+    name = "desktop",
     srcs = [
+        ":desktop-base.json",
+        ":desktop-base.sqfs",
+        "install_overlay.py",
+        "owners.py",
+    ],
+    outs = ["desktop.sqfs", "desktop-meta.json"],
+    mnemonic = "XfceDesktop",
+    overlay = "//:desktop_overlay",
+    progress_message = "Adding the session overlay and mapping desktop file owners in %{output}",
+    root = ":build_root",
+    script = "build_image.sh",
+)
+
+desktop_stage(
+    name = "screenshots",
+    srcs = [
+        ":desktop.sqfs",
         "capture.sh",
         "owners.py",
-        "screenshots.sh",
     ],
+    outs = ["screenshot-%d.png" % n for n in [1, 2, 3]],
+    mnemonic = "XfceScreenshots",
+    progress_message = "Capturing an offline 1024x768 XFCE session in Xvfb",
+    root = ":build_root",
+    script = "screenshots.sh",
     tags = ["manual"],
 )
