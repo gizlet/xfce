@@ -41,9 +41,21 @@ chmod 0700 save save/.home ipc run shared
 mkdir -p dev/dri
 for d in null zero random urandom tty full; do touch "dev/$d"; mount --bind "/dev/$d" "dev/$d"; done
 mount --rbind dev /dev
+# Match the Launcher on both fresh and previously initialized profiles.
+# Keep the fixture's separate host-side setup under its own umask.
+probe_as_app() (
+    umask 077
+    exec timeout -k 3 60 ./probe "$@"
+)
 for mode in install remove; do
     echo "== $mode =="
-    timeout -k 3 60 ./probe
+    if [[ $mode = remove ]]; then
+        chmod 0770 save/overlay/*/upper
+    fi
+    probe_as_app
+    test "$(stat -c %a save/overlay/*/upper)" = 755
+    test "$(stat -c %a save)" = 700
+    test "$(stat -c %a save/.home)" = 700
     test ! -e lower/usr/bin/less
     test -f save/.home/from-login
     test "$(stat -c %u save/.home/from-login)" = 20233
@@ -57,8 +69,8 @@ exchange=/media/tf1/shared/io.gizlet.xfce
 mkdir -p "$exchange"/{Desktop,Documents,Downloads,Pictures,Music,Videos}
 chown -R 0:1000 "$exchange"
 chmod 0770 "$exchange" "$exchange"/*
-timeout -k 3 60 ./probe --sharing
-timeout -k 3 60 ./probe --after-reset
+probe_as_app --sharing
+probe_as_app --after-reset
 test ! -e save/.home/Documents/sample
 test "$(cat "$exchange/Documents/sample")" = exchange
 test ! -e "$exchange/from-login"
@@ -81,7 +93,8 @@ if [[ $# == 6 ]]; then
     trap '"${wrapper[@]}" cleanup' EXIT
     rm wayland
     mv "run/$(cat run/westonwrap/session-*/socket.name)" wayland
-    ./probe --graphical &
+    chmod 0700 save/overlay/*/upper
+    (umask 077 && exec ./probe --graphical) &
     session=$!
     # The deadline applies only to this PID namespace. Check readiness, not
     # just process creation, and require all essential XFCE processes to live.
