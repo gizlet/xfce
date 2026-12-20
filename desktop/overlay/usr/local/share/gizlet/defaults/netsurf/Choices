@@ -1,0 +1,6 @@
+window_x:32
+window_y:68
+window_width:$files_width
+window_height:$files_height
+memory_cache_size:8388608
+disc_cache_size:33554432

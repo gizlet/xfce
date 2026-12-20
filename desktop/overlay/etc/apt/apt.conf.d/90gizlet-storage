@@ -1,0 +1,6 @@
+// Keep space for the system updater, profiles and game saves.
+APT::Install-Recommends "false";
+APT::Keep-Downloaded-Packages "false";
+APT::Get::Keep-Downloaded-Packages "false";
+Acquire::Languages { "none"; };
+DPkg::Pre-Install-Pkgs { "/usr/local/libexec/gizlet-storage-check"; };

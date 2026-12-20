@@ -1,0 +1,40 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu>
+  <Name>Xfce</Name>
+  <DefaultAppDirs/>
+  <DefaultDirectoryDirs/>
+  <Include>
+    <Filename>xfce4-file-manager.desktop</Filename>
+    <Filename>xfce4-web-browser.desktop</Filename>
+    <Filename>org.xfce.mousepad.desktop</Filename>
+    <Filename>xfce4-terminal-emulator.desktop</Filename>
+    <Filename>xfce-settings-manager.desktop</Filename>
+    <Filename>gizlet-desktop.desktop</Filename>
+    <Filename>gizlet-logout.desktop</Filename>
+  </Include>
+  <Layout>
+    <Filename>xfce4-file-manager.desktop</Filename>
+    <Filename>xfce4-web-browser.desktop</Filename>
+    <Filename>org.xfce.mousepad.desktop</Filename>
+    <Filename>xfce4-terminal-emulator.desktop</Filename>
+    <Menuname>More</Menuname>
+    <Separator/>
+    <Filename>xfce-settings-manager.desktop</Filename>
+    <Filename>gizlet-desktop.desktop</Filename>
+    <Separator/>
+    <Filename>gizlet-logout.desktop</Filename>
+  </Layout>
+  <Menu>
+    <Name>More</Name>
+    <Directory>gizlet-apps.directory</Directory>
+    <OnlyUnallocated/>
+    <Include><All/></Include>
+    <Exclude>
+      <Filename>xfce4-mail-reader.desktop</Filename>
+      <Filename>xfce4-session-logout.desktop</Filename>
+      <Filename>thunar.desktop</Filename>
+      <Filename>xfce4-terminal.desktop</Filename>
+      <Filename>netsurf-gtk.desktop</Filename>
+    </Exclude>
+  </Menu>
+</Menu>
