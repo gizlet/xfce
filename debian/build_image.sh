@@ -7,6 +7,12 @@ meta=/out/$2
 root=/tmp/desktop
 epoch=$(python3 -I -c 'import json; print(json.load(open("/in/desktop-base.json"))["source_date_epoch"])')
 unsquashfs -processors 2 -no-progress -quiet -d "$root" /in/desktop-base.sqfs
+# Only the offline mirror needs Acquire::By-Hash disabled. Preserve Debian's
+# normal update behavior, translations and signed-by policy on the device.
+chroot "$root" rm -f /etc/apt/apt.conf.d/99mmdebstrap /var/log/fontconfig.log
+# mksquashfs normalized font directory mtimes in the base. Regenerate the
+# cache against these timestamps so the first launch can reuse the CJK scans.
+chroot "$root" fc-cache -f
 python3 -I /in/install_overlay.py /in/overlay "$root"
 if [ -d /in/overlay ]; then
     chroot "$root" test -x /usr/local/bin/gizlet-session
@@ -14,7 +20,7 @@ if [ -d /in/overlay ]; then
 fi
 
 mksquashfs "$root" "$image" -noappend -no-progress -quiet -noId -processors 2 \
-    -comp zstd -b 256K -all-time "$epoch" -mkfs-time "$epoch"
+    -comp zstd -Xcompression-level 9 -b 256K -all-time "$epoch" -mkfs-time "$epoch"
 python3 -I /in/owners.py "$image"
 python3 -I - "$image" "$meta" <<'PYTHON'
 import hashlib, json, sys
