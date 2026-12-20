@@ -1,0 +1,266 @@
+#!/usr/bin/python3
+"""Controller-only keyboard in the user's X11 session. No device or host access."""
+
+import ctypes as c
+import os
+import socket
+
+
+# In the normal page Shift follows the desktop's US XKB layout. Punctuation
+# also has its own page so no modifier timing is required on a controller.
+LETTERS = ("1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,./")
+SYMBOLS = (
+    "!@#$%^&*()",
+    "-_=+[]{}\\|",
+    "`~:;\"'?/,.",
+    ("<", ">", "Left", "Down", "Up", "Right", "Home", "End", "Page_Up", "Page_Down"),
+)
+BOTTOM = ("Shift", "Ctrl", "Alt", "Tab", "Escape", "space", "BackSpace", "Return", "IM", "Page")
+SHIFTED = dict(zip("`1234567890-=[]\\;',./", '~!@#$%^&*()_+{}|:"<>?'))
+BASE = {shifted: key for key, shifted in SHIFTED.items()}
+MODIFIERS = {"Ctrl": "Control_L", "Alt": "Alt_L", "Shift": "Shift_L"}
+MOVE = {"u": (-1, 0), "d": (1, 0), "l": (0, -1), "r": (0, 1)}
+SHORTCUTS = {"s": "Shift", "p": "Page", "i": "IM", "<": "Left", ">": "Right",
+             "b": "BackSpace", "y": "space", "e": "Return"}
+
+
+class Layout:
+    def __init__(self):
+        self.row, self.col = 2, 4
+        self.symbols = False
+        self.mods = set()
+
+    def rows(self):
+        return (SYMBOLS if self.symbols else LETTERS) + (BOTTOM,)
+
+    def glyph(self, key):
+        if "Shift" in self.mods and not self.symbols and len(key) == 1:
+            return SHIFTED.get(key, key.upper())
+        return key
+
+    def command(self, cmd):
+        """Return one complete X chord, or no keys for UI-only commands."""
+        if cmd in MOVE:
+            dy, dx = MOVE[cmd]
+            self.row = (self.row + dy) % 5
+            self.col = (self.col + dx) % 10
+            return ()
+        key = self.rows()[self.row][self.col] if cmd == "a" else SHORTCUTS.get(cmd)
+        if key in MODIFIERS:
+            self.mods.symmetric_difference_update([key])
+        elif key == "Page":
+            self.symbols = not self.symbols
+            self.mods.discard("Shift")
+        elif key == "IM":
+            self.mods.clear()
+            return ("Control_L", "space")
+        elif key:
+            if self.symbols and len(key) == 1:
+                self.mods.discard("Shift")
+                if key in BASE:
+                    self.mods.add("Shift")
+                    key = BASE[key]
+            chord = tuple(name for mod, name in MODIFIERS.items() if mod in self.mods)
+            self.mods.clear()
+            return (*chord, key)
+        return ()
+
+
+class X11:
+    """XTEST targets the focused X client, including its regular input method."""
+    def __init__(self):
+        self.x = c.CDLL("libX11.so.6")
+        self.test = c.CDLL("libXtst.so.6")
+        self.x.XOpenDisplay.argtypes = [c.c_char_p]
+        self.x.XOpenDisplay.restype = c.c_void_p
+        self.x.XGetInputFocus.argtypes = [c.c_void_p, c.POINTER(c.c_ulong), c.POINTER(c.c_int)]
+        self.x.XKeysymToKeycode.argtypes = [c.c_void_p, c.c_ulong]
+        self.x.XKeysymToKeycode.restype = c.c_ubyte
+        self.x.XFlush.argtypes = [c.c_void_p]
+        self.test.XTestFakeKeyEvent.argtypes = [c.c_void_p, c.c_uint, c.c_int, c.c_ulong]
+        self.test.XTestQueryExtension.argtypes = [c.c_void_p] + [c.POINTER(c.c_int)] * 4
+        self.display = self.x.XOpenDisplay(None)
+        if not self.display or not self.test.XTestQueryExtension(self.display, *(c.c_int() for _ in range(4))):
+            raise RuntimeError("Gizlet keyboard requires X11 with XTEST")
+
+    def focus(self):
+        window = c.c_ulong()
+        self.x.XGetInputFocus(self.display, c.byref(window), c.c_int())
+        return window.value
+
+    def type_chord(self, chord):
+        # Resolve the entire chord before pressing anything. Never leave a
+        # modifier physically depressed between controller commands.
+        codes = []
+        for key in chord:
+            sym = ord(key) if len(key) == 1 else Gdk.keyval_from_name(key)
+            code = self.x.XKeysymToKeycode(self.display, sym)
+            if not code:
+                return
+            codes.append(code)
+        for code in codes:
+            self.test.XTestFakeKeyEvent(self.display, code, True, 0)
+        for code in reversed(codes):
+            self.test.XTestFakeKeyEvent(self.display, code, False, 0)
+        self.x.XFlush(self.display)
+
+
+class Keyboard:
+    def __init__(self):
+        self.x = X11()
+        self.client = None
+        self.layout = Layout()
+        self.top = False
+        self.target = None
+        self.window = Gtk.Window(type=Gtk.WindowType.POPUP)
+        self.window.set_title("Gizlet Keyboard")
+        self.window.set_accept_focus(False)
+        self.window.set_focus_on_map(False)
+        self.window.set_resizable(False)
+        self.window.set_name("keyboard")
+        self.window.realize()
+        self.window.get_window().set_pass_through(True)
+
+        display = self.window.get_display()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        self.screen = monitor.get_geometry()
+        width = min(1024, self.screen.width)
+        scale = width / 640
+        self.window.set_default_size(width, round(min(222 * scale, self.screen.height * 0.48)))
+        css = Gtk.CssProvider()
+        css.load_from_data(f"""
+            #keyboard {{ background: #102e29; }}
+            label {{ color: #c8e6d8; font: {round(13 * scale)}px sans-serif; }}
+            .key {{ color: #f3fbf7; background: #2e5049; border-radius: {round(5 * scale)}px;
+                    font-size: {round(17 * scale)}px; font-weight: 600; }}
+            .special {{ background: #20423c; color: #c8e6d8; font-size: {round(13 * scale)}px; }}
+            .active {{ background: #f5cc86; color: #332c1d; }}
+            .selected {{ background: #bef493; color: #12352e; }}
+            .selected.active {{ box-shadow: inset 0 0 0 3px #f2ac42; }}
+        """.encode())
+        Gtk.StyleContext.add_provider_for_screen(self.window.get_screen(), css,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=round(3 * scale))
+        box.set_border_width(round(6 * scale))
+        self.window.add(box)
+        lang = os.getenv("GIZLET_LANG") or os.getenv("LC_ALL") or os.getenv("LANG", "")
+        zh = lang.lower().startswith("zh")
+        if zh:
+            hints = ("A 输入    B 退格    Y 空格    X 收起    Start 回车    Select 中/英",
+                     "L1 / R1 移动光标    L2 上档    R2 符号    R3 移至另一侧")
+        else:
+            hints = ("A Type    B Erase    Y Space    X Close    Start Enter    Select EN / 拼",
+                     "L1 / R1 Caret    L2 Shift    R2 Symbols    R3 Move keyboard")
+        for text in hints:
+            box.pack_start(Gtk.Label(label=text), False, False, 0)
+        self.names = {"Escape": "Esc", "space": "Space", "BackSpace": "⌫", "Return": "Enter",
+                      "IM": "中/EN", "Page_Up": "PgUp", "Page_Down": "PgDn", "Left": "←",
+                      "Right": "→", "Up": "↑", "Down": "↓"}
+        if zh:
+            self.names.update(space="空格", Return="回车", BackSpace="退格", IM="中/英")
+        grid = Gtk.Grid(column_homogeneous=True, row_homogeneous=True,
+                        column_spacing=round(3 * scale), row_spacing=round(3 * scale))
+        box.pack_start(grid, True, True, 0)
+        self.labels = {}
+        for row in range(5):
+            for col in range(10):
+                label = Gtk.Label()
+                label.get_style_context().add_class("key")
+                grid.attach(label, col, row, 1, 1)
+                self.labels[row, col] = label
+
+    def redraw(self):
+        layout = self.layout
+        for row, keys in enumerate(layout.rows()):
+            for col, key in enumerate(keys):
+                label = self.labels[row, col]
+                name = self.names.get(key, layout.glyph(key))
+                if key == "Page":
+                    name = "ABC" if layout.symbols else "#+="
+                if label.get_text() != name:
+                    label.set_text(name)
+                style = label.get_style_context()
+                for cls, enabled in (("special", len(key) > 1), ("active", key in layout.mods),
+                                     ("selected", (row, col) == (layout.row, layout.col))):
+                    if enabled:
+                        style.add_class(cls)
+                    else:
+                        style.remove_class(cls)
+
+    def place(self):
+        width, height = self.window.get_size()
+        self.window.move(self.screen.x + (self.screen.width - width) // 2,
+                         self.screen.y + (0 if self.top else self.screen.height - height))
+
+    def hide(self):
+        self.window.hide()
+        self.target = None
+        self.layout = Layout()
+
+    def command(self, cmd):
+        if cmd == "+":
+            self.target = self.x.focus()
+            self.redraw()
+            self.window.show_all()
+            self.place()
+        elif cmd == "-":
+            self.hide()
+        elif self.target is not None:
+            if cmd == "m":
+                self.top = not self.top
+                self.place()
+                return
+            target = self.x.focus()
+            if target != self.target:
+                # A physical mouse or keyboard may have changed windows. No
+                # pending modifier or queued character crosses that boundary.
+                self.layout.mods.clear()
+                self.target = target
+            else:
+                chord = self.layout.command(cmd)
+                if chord:
+                    self.x.type_chord(chord)
+            self.redraw()
+
+    def receive(self, _fd, condition):
+        try:
+            data = b"" if condition & (GLib.IO_HUP | GLib.IO_ERR) else self.client.recv(64)
+        except BlockingIOError:
+            return True
+        except OSError:
+            data = b""
+        if not data:
+            self.hide()
+            self.client.close()
+            self.client = None
+            GLib.timeout_add(500, self.connect)
+            return False
+        for byte in data:
+            self.command(chr(byte))
+        return True
+
+    def connect(self):
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            client.settimeout(0.2)
+            client.connect("/run/gizlet/desktop/keyboard.sock")
+        except OSError:
+            client.close()
+            return True
+        client.setblocking(False)
+        self.client = client
+        GLib.io_add_watch(client.fileno(), GLib.PRIORITY_DEFAULT,
+                          GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.receive)
+        return False
+
+
+if __name__ == "__main__":
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+
+    keyboard = Keyboard()
+    if keyboard.connect():
+        GLib.timeout_add(500, keyboard.connect)
+    Gtk.main()
