@@ -1,0 +1,24 @@
+#!/usr/bin/python3 -I
+"""APT hook. Keep room for unpacked files and dpkg backups on the data partition."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+
+def main():
+    archives = [line.rstrip('\n') for line in sys.stdin if line.strip()]
+    if not archives:
+        return
+    total = 0
+    for filename in archives:
+        amount = subprocess.check_output(['/usr/bin/dpkg-deb', '--field', filename, 'Installed-Size'], text=True).strip()
+        total += int(amount) * 1024 if amount else os.stat(filename).st_size * 3
+    reserve = int(Path('/run/gizlet/reserve').read_text())
+    stats = os.statvfs('/')
+    if total + reserve > stats.f_bavail * stats.f_frsize:
+        sys.exit('Gizlet Desktop needs more free space to install these packages. 请先释放存储空间。')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,79 @@
+id = "io.gizlet.xfce"
+name = "Gizlet Desktop"
+version = "0.1.0"
+kind = "app"
+category = "app"
+subcategories = ["productivity", "developer", "utility"]
+description = "Use Xfce on your handheld with a controller or keyboard and mouse. Work with files, terminals and Debian software in a private environment. Requires a Gizlet OS build with the desktop memory guard and user mapping."
+color = "#104A42"
+license = "MIT"
+runtime = 1
+permissions = ["fs.external"]
+icon = "store/icon.png"
+cover = "store/cover.jpg"
+screenshots = ["store/desktop.png", "store/files.png", "store/workspace.png"]
+
+[names]
+zh-CN = "质子桌面"
+
+[descriptions]
+zh-CN = "用手柄或键鼠在掌机上操作 XFCE。管理文件、编辑文档、使用终端，在独立的 Debian 环境中安装软件。需要支持桌面内存保护和用户映射的质子 OS。"
+
+[links]
+website = "https://github.com/gizlet/xfce"
+
+[about]
+en = "store/about.en.md"
+zh-CN = "store/about.zh-CN.md"
+
+[[controls]]
+button = "dpad"
+action = "Nudge pointer or select a key"
+actions = { zh-CN = "微调指针或选择按键" }
+
+[[controls]]
+button = "a"
+action = "Click, hold to drag or type a key"
+actions = { zh-CN = "左键单击、按住拖动或输入选中的键" }
+
+[[controls]]
+button = "b"
+action = "Right click or backspace"
+actions = { zh-CN = "右键或退格" }
+
+[[controls]]
+button = "x"
+action = "Show or hide the on-screen keyboard"
+actions = { zh-CN = "显示或收起屏幕键盘" }
+
+[[controls]]
+button = "y"
+action = "Escape or type a space"
+actions = { zh-CN = "退出当前操作或输入空格" }
+
+[[controls]]
+button = "l"
+action = "Previous window or move caret left"
+actions = { zh-CN = "切到上一个窗口或光标左移" }
+
+[[controls]]
+button = "r"
+action = "Next window or move caret right"
+actions = { zh-CN = "切到下一个窗口或光标右移" }
+
+[[controls]]
+button = "start"
+action = "Applications menu or Enter"
+actions = { zh-CN = "应用菜单或回车" }
+
+[[controls]]
+button = "select"
+action = "Switch input method on the on-screen keyboard"
+actions = { zh-CN = "屏幕键盘中切换输入法" }
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "bin/launch"
+rootfs = "desktop.sqfs"
+runtimes = ["github.com/gizlet/runtime-westonpack"]

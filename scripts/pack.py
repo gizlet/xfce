@@ -21,7 +21,7 @@ PACKAGE = {
     "rootfs": "desktop.sqfs",
 }
 META = "desktop-meta.json"
-NOTICES = ("LICENSE", "NOTICE.md")
+NOTICES = ("LICENSE", "NOTICE.md", "THIRD_PARTY.txt")
 
 
 def load_manifest(project, expected_version=None):

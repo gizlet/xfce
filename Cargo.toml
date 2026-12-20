@@ -1,0 +1,22 @@
+[package]
+name = "gizlet-xfce"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "launch"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+gizlet-device-input = { git = "https://github.com/gizlet/device-input", tag = "v2.1.0", features = ["evdev"] }
+sha2 = "0.10.9"
+
+[profile.release]
+strip = true
+panic = "abort"
+codegen-units = 1
+lto = "thin"

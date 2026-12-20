@@ -19,7 +19,8 @@ case ${1:-} in
     build) build ;;
     test)
         cargo test --locked
-        "$python" desktop/test_overlay.py
+        "$python" -B src/pad/test_keyboard.py
+        "$python" -B desktop/test_overlay.py
         "$python" -I scripts/test_image.py
         "$python" -m unittest discover -s tests -p 'test_packaging.py'
         ;;

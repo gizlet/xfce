@@ -56,7 +56,7 @@ class PackageTest(unittest.TestCase):
         self.launcher = self.root / "launch"
         self.launcher.write_bytes(elf())
         (self.root / "store").mkdir()
-        for name in ("store/icon.png", "LICENSE", "NOTICE.md"):
+        for name in ("store/icon.png", *pack.NOTICES):
             (self.root / name).write_bytes(name.encode())
         image_dir = self.root / "bazel-bin/debian"
         image_dir.mkdir(parents=True)
