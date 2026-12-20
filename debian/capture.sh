@@ -57,7 +57,7 @@ if [[ $1 == zh_CN ]]; then
     xdotool windowsize "$editor" 470 328 windowmove "$editor" 495 336
     capture 2
 else
-    xdotool key --clearmodifiers ctrl+alt+d
+    xdotool key --clearmodifiers ctrl+alt+s
     window --name '^Storage & desktop$' >/dev/null
     capture 3
 fi
