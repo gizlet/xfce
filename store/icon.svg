@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Gizlet Desktop · 质子桌面</title>
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#ffbc48"/>
+      <stop offset=".38" stop-color="#ff8852"/>
+      <stop offset=".72" stop-color="#ffce64"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".25" y1="0" x2=".55" y2="1">
+      <stop stop-color="#ffe586"/>
+      <stop offset=".5" stop-color="#ffc344"/>
+      <stop offset="1" stop-color="#ff9236"/>
+    </linearGradient>
+    <path id="back" d="M51 121 Q51 82 91 82 H174 Q190 82 202 95 L223 118 Q230 126 241 126 H387 Q423 126 423 162 V382 H51Z"/>
+    <clipPath id="inside"><use href="#back"/></clipPath>
+    <path id="flap" d="M51 383 79 335 Q86 317 105 317 H217 Q231 317 240 307 L257 291 Q267 281 284 281 H437 Q472 281 462 316 L435 391 Q426 422 395 422 H91 Q52 422 51 383Z"/>
+    <path id="pointer" d="M283 273 420 347 367 358 406 416 368 439 332 379 299 422Z"/>
+  </defs>
+
+  <path fill="#104a42" d="M0 0H512V512H0Z"/>
+  <g transform="rotate(-5 256 256)">
+    <use href="#back" fill="#ffe384"/>
+    <use href="#back" fill="url(#dusk)" y="11"/>
+    <g clip-path="url(#inside)">
+      <!-- Last light between two ridges -->
+      <circle fill="#fff7d1" cx="321" cy="204" r="52"/>
+      <path fill="#48b996" d="M248 265 288 221 312 232 376 180 425 218V307H248Z"/>
+      <path fill="#14847a" d="M51 221 90 181 110 192 165 137 Q172 130 179 137 L282 255V315H51Z"/>
+      <path fill="#c3f6d6" d="M119 183 165 137 Q172 130 179 137 L226 191 190 180 174 193 156 169Z"/>
+      <path fill="#0b574f" d="M51 225 90 181 126 215 154 205 230 254H51ZM328 256 382 226 423 210V265Z"/>
+      <path fill="#65dbb7" d="M51 251H423V370H51Z"/>
+      <path fill="#fff3ab" d="M221 251H353L310 265H250ZM229 278H295L248 290Z"/>
+      <path fill="#0a3c37" d="M51 214 112 245 164 252 202 266 139 268 105 277 187 290 73 304 51 332Z"/>
+    </g>
+    <path fill="#dc632a" d="M51 301 78 312 98 360 61 403 Q51 396 51 383Z"/>
+    <path fill="#ffbc46" d="M51 135 61 161V356L51 374ZM423 171V283H413V192Z"/>
+    <use href="#flap" fill="#fff3b0" y="-9"/>
+    <use href="#flap" fill="url(#gold)"/>
+    <path fill="#ffde71" d="M54 392 Q65 412 97 412H394 Q418 412 437 384 L435 391 Q426 422 395 422H91Q60 422 54 392Z"/>
+  </g>
+
+  <path fill="#abf3d1" d="M364 37Q367 65 393 68 367 71 364 99 361 71 335 68 361 65 364 37Z"/>
+  <circle fill="#fff2b1" cx="413" cy="89" r="8"/>
+  <!-- The pointer crosses the lip of the folder. -->
+  <g transform="translate(271 252) scale(1.14) translate(-283 -273)">
+    <use href="#pointer" fill="#a6efcf"/>
+    <path fill="#fffdf1" d="M283 273 420 347 352 348 393 412 368 427 332 366 309 391Z"/>
+    <use href="#pointer" fill="none" stroke="#083633" stroke-width="17" stroke-linejoin="round"/>
+  </g>
+</svg>
