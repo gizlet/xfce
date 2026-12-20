@@ -1,0 +1,17 @@
+exports_files(["scripts/update_lock.py"], visibility = ["//debian:__pkg__"])
+
+filegroup(
+    name = "desktop_overlay",
+    srcs = glob(["desktop/overlay/**"], allow_empty = True),
+    visibility = ["//debian:__pkg__"],
+)
+
+alias(
+    name = "desktop",
+    actual = "//debian:desktop",
+)
+
+alias(
+    name = "screenshots",
+    actual = "//debian:screenshots",
+)

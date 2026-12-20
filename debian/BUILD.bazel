@@ -1,0 +1,43 @@
+load("@gizlet_os//devops/bazel/debian:defs.bzl", "debian_rootfs")
+load("//bazel:image.bzl", "desktop_image", "desktop_screenshots")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["bookworm/packages.lock.json", "packages.lock.json"])
+
+debian_rootfs(
+    name = "build_root",
+    bootstrap_busybox = "@bookworm//:bootstrap/bin/busybox",
+    debs = "@bookworm//:debs",
+)
+
+desktop_image(
+    name = "desktop",
+    image = "desktop.sqfs",
+    meta = "desktop-meta.json",
+    mirror = "@trixie//:mirror",
+    overlay = "//:desktop_overlay",
+    root = ":build_root",
+    srcs = [
+        "build_image.sh",
+        "configure.py",
+        "install_overlay.py",
+        "owners.py",
+        "packages.json",
+        "packages.lock.json",
+        "//:scripts/update_lock.py",
+    ],
+)
+
+desktop_screenshots(
+    name = "screenshots",
+    image = ":desktop.sqfs",
+    pngs = ["screenshot-%d.png" % n for n in [1, 2, 3]],
+    root = ":build_root",
+    srcs = [
+        "capture.sh",
+        "owners.py",
+        "screenshots.sh",
+    ],
+    tags = ["manual"],
+)
