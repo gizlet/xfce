@@ -3,6 +3,7 @@
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, Read};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 pub const APP: &str = "io.gizlet.xfce";
@@ -135,6 +136,17 @@ pub fn prepare_layer(save: &Path, key: &str) -> io::Result<PathBuf> {
     for leaf in ["upper", "work"] {
         ensure_dir(&layer.join(leaf))?;
     }
+    // OverlayFS presents the upper directory's mode as Debian's `/`. The
+    // Launcher's 0077 umask (0007 on older systems) would block the login and
+    // _apt. Repair only this directory, including existing layers. Its parents
+    // stay private and the contents, home and shared files keep their modes.
+    let upper = File::options()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(layer.join("upper"))?;
+    if upper.metadata()?.permissions().mode() & 0o7777 != 0o755 {
+        upper.set_permissions(fs::Permissions::from_mode(0o755))?;
+    }
     Ok(layer)
 }
 
@@ -176,6 +188,39 @@ mod tests {
         assert!(weston_path(&d.replace("/opt/weston", "../else")).is_err());
         assert!(weston_path("[]").is_err());
     }
+    #[test]
+    fn guest_root_is_traversable_without_exposing_the_profile() {
+        let save = std::env::temp_dir().join(format!("xfce-private-{}", std::process::id()));
+        fs::create_dir(&save).unwrap();
+        let key = "a".repeat(64);
+        let layer = prepare_layer(&save, &key).unwrap();
+        let home = save.join(".home");
+        let upper = layer.join("upper");
+        let work = layer.join("work");
+        let installed = upper.join("installed");
+        fs::write(&installed, b"keep").unwrap();
+        for path in [&save, &home, &work, &layer] {
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        fs::set_permissions(&installed, fs::Permissions::from_mode(0o600)).unwrap();
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o7777;
+        for old in [0o700, 0o770] {
+            fs::set_permissions(&upper, fs::Permissions::from_mode(old)).unwrap();
+            prepare_layer(&save, &key).unwrap();
+            assert_eq!(mode(&upper), 0o755);
+            for path in [&save, &home, &work, &layer] {
+                assert_eq!(mode(path), 0o700);
+            }
+            assert_eq!(mode(&installed), 0o600);
+            assert_eq!(fs::read(&installed).unwrap(), b"keep");
+        }
+        fs::rename(&upper, layer.join("backup")).unwrap();
+        std::os::unix::fs::symlink(&home, &upper).unwrap();
+        assert!(prepare_layer(&save, &key).is_err());
+        assert_eq!(mode(&home), 0o700);
+        fs::remove_dir_all(save).unwrap();
+    }
+
     #[test]
     fn reset_only_clears_the_requested_base() {
         use std::os::unix::fs::symlink;
