@@ -33,7 +33,10 @@ mod probe {
     use std::{env, fs, io, os::unix::process::CommandExt, process::Command};
     fn drop_user(id: u32) -> io::Result<()> {
         unsafe {
-            mounts::checked(libc::setgroups(0, std::ptr::null()))?;
+            // The TF1 filesystem uses a host supplementary GID, separate from
+            // the app's own login GID. Neither maps to guest root.
+            let groups: [libc::gid_t; 1] = [1000];
+            mounts::checked(libc::setgroups(groups.len(), groups.as_ptr()))?;
             mounts::checked(libc::setresgid(id, id, id))?;
             mounts::checked(libc::setresuid(id, id, id))?;
             mounts::checked(libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0))
@@ -83,6 +86,8 @@ mod probe {
                 mounts::checked(libc::setuid(1000))
             })
         };
+        let mode = env::args().nth(1).unwrap_or_default();
+        cmd.env("PROBE_MODE", mode);
         let checks = r#"
             id
             test "$(id -u)" = 1000
@@ -91,7 +96,24 @@ mod probe {
             test -x /usr/local/bin/gizlet-admin
             test ! -e /mnt/fixture
             test ! -e /sys/fs/cgroup/cgroup.procs || test ! -w /sys/fs/cgroup/cgroup.procs
-            if test -f "$HOME/from-login"; then
+            if test "$PROBE_MODE" = --sharing; then
+                test "$(cat "$HOME/from-login")" = saved
+                for name in Desktop Documents Downloads Pictures Music Videos; do
+                    printf 'exchange' >"$HOME/$name/sample"
+                    test "$(cat "/media/shared/$name/sample")" = exchange
+                done
+                test ! -e /media/shared/from-login
+                printf '%s\n' 'printf local > /etc/desktop-reset-probe' | gizlet-admin shell
+                test "$(cat /etc/desktop-reset-probe)" = local
+                printf 'RESET\n' >"$HOME/.gizlet-reset-request"
+            elif test "$PROBE_MODE" = --after-reset; then
+                test ! -e "$HOME/.gizlet-reset-request"
+                test ! -e /etc/desktop-reset-probe
+                test ! -e /usr/bin/less
+                test "$(cat "$HOME/from-login")" = saved
+                test "$(cat "$HOME/Documents/sample")" = exchange
+                echo 'Debian reset preserved personal and shared files'
+            elif test -f "$HOME/from-login"; then
                 test -x /usr/bin/less
                 less --version | head -1
                 gizlet-admin apt-get -y remove less
@@ -143,7 +165,12 @@ mod probe {
         let paths = host::Paths {
             run: run.join("run"),
             save: run.join("save"),
-            shared: run.join("shared"),
+            shared: match env::args().nth(1).as_deref() {
+                Some("--sharing" | "--after-reset" | "--graphical") => {
+                    PathBuf::from("/media/tf1/shared/io.gizlet.xfce")
+                }
+                _ => run.join("shared"),
+            },
             socket: run.join("wayland"),
             rt: run.join("rt"),
             weston: run.join("west"),

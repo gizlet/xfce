@@ -50,6 +50,24 @@ for mode in install remove; do
     test ! -e run/root/usr
 done
 
+# Host-like ownership for TF1 is 0:1000 with dmask 0007. This private tmpfs
+# exercises the group permissions separately from the OS test on real exFAT.
+mount -t tmpfs -o mode=0755,nosuid,nodev,noexec,size=12m tmpfs /media
+exchange=/media/tf1/shared/io.gizlet.xfce
+mkdir -p "$exchange"/{Desktop,Documents,Downloads,Pictures,Music,Videos}
+chown -R 0:1000 "$exchange"
+chmod 0770 "$exchange" "$exchange"/*
+timeout -k 3 60 ./probe --sharing
+timeout -k 3 60 ./probe --after-reset
+test ! -e save/.home/Documents/sample
+test "$(cat "$exchange/Documents/sample")" = exchange
+test ! -e "$exchange/from-login"
+# A small, disposable save partition must reject startup without filling it.
+mount -t tmpfs -o mode=0700,uid=20233,gid=20233,nosuid,nodev,size=128m tmpfs save
+if timeout -k 3 30 ./probe >low-storage.log 2>&1; then exit 1; fi
+grep -F 'Insufficient storage left' low-storage.log
+umount save
+
 if [[ $# == 6 ]]; then
     # Exercise the exact rootful Xwayland client and XFCE entry with packaged
     # libraries. This headless run has neither a DRM display nor a physical FN.
