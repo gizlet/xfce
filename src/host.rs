@@ -223,6 +223,15 @@ impl Drop for Weston {
     }
 }
 
+// The host signals every member of the scope. After a stop request the
+// controller and Weston can disappear before the guest init has been reaped.
+// Keep the first failure that actually initiated a shutdown.
+fn record_failure(failure: &mut Option<io::Error>, error: io::Error, stopping: bool) {
+    if !stopping && failure.is_none() {
+        *failure = Some(error);
+    }
+}
+
 fn supervise(
     paths: &Paths,
     handle: File,
@@ -273,13 +282,17 @@ fn supervise(
             return Err(io::Error::last_os_error());
         }
         let now = Instant::now();
-        if now >= deadline && failure.is_none() {
+        if now >= deadline && stopping_at.is_none() && !stopped() {
             deadline = now + Duration::from_millis(500);
             if let Err(err) = metrics(&paths.ipc, limits) {
-                failure = Some(err)
+                record_failure(&mut failure, err, stopped());
             }
             if !matches!(pad.try_wait(), Ok(None)) {
-                failure = Some(invalid("Controller service stopped"))
+                record_failure(
+                    &mut failure,
+                    invalid("Controller service stopped"),
+                    stopped(),
+                );
             }
         }
         if stopping_at.is_none() && (stopped() || failure.is_some()) {
@@ -290,7 +303,7 @@ fn supervise(
             unsafe { libc::kill(pid, libc::SIGKILL) };
         }
         if unsafe { libc::poll(&mut dead, 1, 75) } > 0 {
-            failure = Some(invalid("Weston disappeared"));
+            record_failure(&mut failure, invalid("Weston disappeared"), stopped());
             dead.fd = -1;
         }
     }
@@ -353,4 +366,28 @@ pub fn start() -> io::Result<()> {
     let _ = pad.kill();
     let _ = pad.wait();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn host_stop_allows_helpers_to_exit_before_guest_init() {
+        let mut failure = None;
+        record_failure(&mut failure, invalid("Controller service stopped"), true);
+        record_failure(&mut failure, invalid("Weston disappeared"), true);
+        assert!(failure.is_none());
+    }
+
+    #[test]
+    fn unexpected_helper_failure_survives_later_cleanup() {
+        for first in ["Controller service stopped", "Weston disappeared"] {
+            let mut failure = None;
+            record_failure(&mut failure, invalid(first), false);
+            record_failure(&mut failure, invalid("another exit"), false);
+            record_failure(&mut failure, invalid("host stop"), true);
+            assert_eq!(failure.unwrap().to_string(), first);
+        }
+    }
 }
