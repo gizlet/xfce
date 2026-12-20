@@ -1,0 +1,29 @@
+#!/bin/sh
+# Entry point inside the Debian guest. The host owns Xwayland and all devices.
+set -eu
+umask 077
+PATH=/usr/local/bin:/usr/bin:/bin
+export PATH
+if [ "$(id -u)" != 1000 ] || [ "$(id -un)" != gizlet ] || [ "$HOME" != /home/gizlet ]; then
+    echo 'gizlet-session requires the gizlet desktop user' >&2
+    exit 1
+fi
+: "${DISPLAY:?Missing Xwayland display}" "${XAUTHORITY:?Missing Xauthority path}"
+: "${XDG_RUNTIME_DIR:?Missing session runtime directory}"
+cd "$HOME"
+unset SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS DBUS_STARTER_ADDRESS DBUS_STARTER_BUS_TYPE WAYLAND_DISPLAY
+export DESKTOP_SESSION=xfce XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce
+export XDG_MENU_PREFIX=xfce- XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
+export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_DATA_HOME="$HOME/.local/share"
+export XDG_CONFIG_DIRS="$XDG_RUNTIME_DIR/gizlet-xdg:/usr/local/share/gizlet/xdg:/etc/xdg"
+export XDG_DATA_DIRS=/usr/local/share:/usr/share
+export XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx
+export BROWSER=netsurf-gtk EDITOR=mousepad
+mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+# Create defaults before D-Bus can activate xfconfd or any other Xfce client.
+gizlet-desktop prepare
+exec dbus-run-session -- sh -ec '
+    fcitx5 -d
+    /usr/local/libexec/gizlet-keyboard &
+    exec xfce4-session
+'

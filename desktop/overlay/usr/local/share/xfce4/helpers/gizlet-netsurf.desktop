@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-XFCE-Helper
+Name=NetSurf
+Icon=web-browser
+X-XFCE-Category=WebBrowser
+X-XFCE-Binaries=netsurf-gtk;
+X-XFCE-Commands=%B;
+X-XFCE-CommandsWithParameter=%B "%s";

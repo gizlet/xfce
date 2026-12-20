@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Log out
+Name[zh_CN]=注销桌面
+Comment=Close this desktop and return to Gizlet OS
+Comment[zh_CN]=退出当前桌面，返回质子 OS
+Exec=/usr/local/bin/gizlet-desktop logout
+Icon=system-log-out
+Categories=System;

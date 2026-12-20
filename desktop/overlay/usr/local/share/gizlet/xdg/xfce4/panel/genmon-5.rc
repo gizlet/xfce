@@ -1,0 +1,3 @@
+Command=/usr/local/bin/gizlet-ram
+UseLabel=0
+UpdatePeriod=1000
