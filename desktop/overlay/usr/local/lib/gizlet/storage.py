@@ -1,8 +1,8 @@
 """Read usage, queue a confirmed reset and ask Gizlet OS to eject drives."""
 import json
 import os
-from pathlib import Path
 import socket
+from pathlib import Path
 from time import monotonic
 
 from session import FOLDERS, HOME, REMOVABLE, mounted_media, tr, write_private
@@ -52,7 +52,7 @@ def read_message(stream):
         raise ValueError('Missing or oversized host response')
     message = json.loads(line)
     if not isinstance(message, dict):
-        raise ValueError('Invalid host response')
+        raise TypeError('Host response must be an object')
     return message
 
 
@@ -101,5 +101,5 @@ def eject(slot, mount_id):
             client.connect(address)
             with client.makefile('rwb') as stream:
                 return eject_request(stream, slot, mount_id)
-    except (OSError, ValueError):
+    except (OSError, TypeError, ValueError):
         return False

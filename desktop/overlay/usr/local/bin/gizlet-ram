@@ -52,7 +52,7 @@ case $pressure in
 esac
 if [ -z "$notice" ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -r "$XDG_RUNTIME_DIR/gizlet-detached" ] &&
    read -r until_time < "$XDG_RUNTIME_DIR/gizlet-detached" && number "$until_time" &&
-   read -r uptime idle < /proc/uptime && [ "${uptime%%.*}" -lt "$until_time" ]; then
+   read -r uptime _ < /proc/uptime && [ "${uptime%%.*}" -lt "$until_time" ]; then
     if [ "$chinese" = 1 ]; then notice='设备已断开'; else notice='Drive removed'; fi
 fi
 if [ -n "$notice" ]; then badge="$badge · $notice"; fi
@@ -66,7 +66,7 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -r /proc/self/mountinfo ] && [ "$#" = 0 ];
     state=$XDG_RUNTIME_DIR/gizlet-volumes
     if [ -r "$state" ]; then read -r old < "$state" || :; fi
     current=''
-    while read -r id parent device root point rest; do
+    while read -r id _ _ _ point _; do
         case $point in
             /media/*/*) continue ;;
             /media/tf1|/media/tf2|/media/home|/media/shared|/media/usb-sd*|/media/exchange-tf2)

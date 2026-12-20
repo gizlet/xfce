@@ -1,9 +1,9 @@
 """Xfce system defaults, private preferences and OS-managed media shortcuts."""
 import os
-from pathlib import Path
 import re
-from string import Template
 import subprocess
+from pathlib import Path
+from string import Template
 from tempfile import NamedTemporaryFile
 
 DATA = Path('/usr/local/share/gizlet')
@@ -29,13 +29,18 @@ def display_options(randr):
         raise RuntimeError('No active X11 monitor')
     connector, width, height = active.groups()
     compact = int(width) < 900 or int(height) < 650
-    if compact:
-        return dict(connector=connector, font=10, mono=9, panel=35, icon=20,
-                    desktop_icon=34, files_width=566, files_height=353,
-                    sidebar=153, terminal='72x20')
-    return dict(connector=connector, font=12, mono=11, panel=44, icon=24,
-                desktop_icon=46, files_width=746, files_height=487,
-                sidebar=204, terminal='80x25')
+    return {
+        'connector': connector,
+        'font': 10 if compact else 12,
+        'mono': 9 if compact else 11,
+        'panel': 35 if compact else 44,
+        'icon': 20 if compact else 24,
+        'desktop_icon': 34 if compact else 46,
+        'files_width': 566 if compact else 746,
+        'files_height': 353 if compact else 487,
+        'sidebar': 153 if compact else 204,
+        'terminal': '72x20' if compact else '80x25',
+    }
 
 
 def write_private(path, contents, *, create_only=False):
