@@ -56,8 +56,13 @@ if [[ $1 == zh_CN ]]; then
     editor=$(window --class '^Mousepad$')
     xdotool windowsize "$editor" 470 328 windowmove "$editor" 495 336
     capture 2
+    # Avoid a save prompt or an overlapping application behind the dialog.
+    xdotool windowminimize --sync "$editor" windowminimize --sync "$files"
+    xdotool key --clearmodifiers ctrl+alt+s
+    window --name '^存储与桌面$' >/dev/null
+    capture 3
 else
+    # Exercise a second real login in English without mixing Store locales.
     xdotool key --clearmodifiers ctrl+alt+s
     window --name '^Storage & desktop$' >/dev/null
-    capture 3
 fi
