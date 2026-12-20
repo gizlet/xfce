@@ -58,3 +58,9 @@ Pull requests validate the app. Each push to `main` publishes a development rele
 ## License
 
 Original code is [MIT](LICENSE). See [notices](NOTICE.md), [Rust dependencies](THIRD_PARTY.txt) and [artwork credits](ASSETS.md). The bundled Debian packages retain their own licenses.
+
+## ARM64 integration checks
+
+The optional `scripts/guest-smoke.sh` test uses a separate, non-initial user namespace with an ephemeral filesystem and no network. It needs a Linux builder with user namespaces, the delegated range 524288–1724287 for both UID and GID, util-linux 2.39+, unsquashfs, procps and enough memory for the temporary filesystem. It refuses real host root. Run the test with the unmodified desktop image, a static `guest_probe` built using `cargo build --locked --example guest_probe --target aarch64-unknown-linux-musl`, and the [Debian ARM64 less package](https://deb.debian.org/debian/pool/main/l/less/less_668-1_arm64.deb). The test verifies its hash and executes the guest mount and package paths twice. It checks that a login user can install software through the private socket, that the installed executable survives a new mount and can then be removed, and that the host package database stays unchanged. The helper is excluded from the Store package.
+
+For a headless display check append the official Runtime 1 SquashFS and the Westonpack SquashFS as the fourth and fifth arguments. For hardware validation, follow [the Gizlet OS desktop test plan](https://github.com/gizlet/os/blob/main/launcher/XFCE.md) with the actual release, an ordinary profile and a 1 GB handheld. Record both graphics renderers, input, panel pressure notices, user-initiated FN exits, host recovery, persisted software, removable storage and controller hotplug. A successful headless test only covers the software path.

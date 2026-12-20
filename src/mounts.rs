@@ -323,7 +323,9 @@ fn runtime(p: &Paths, view: &Path) -> io::Result<()> {
         file_bind(audio, &run.join("pipewire/pipewire-0"), NODEV | NOEXEC)?;
     }
     file_bind(
-        Path::new("/proc/self/exe"),
+        // Resolve the pathname in this mount namespace. The procfs magic link
+        // itself can refer to the executable's original, pre-unshare mount.
+        &env::current_exe()?,
         &view.join("usr/local/bin/gizlet-admin"),
         NODEV,
     )?;
