@@ -4,6 +4,7 @@
 import ctypes as c
 import os
 import socket
+import sys
 
 
 # In the normal page Shift follows the desktop's US XKB layout. Punctuation
@@ -239,6 +240,26 @@ class Keyboard:
             self.command(chr(byte))
         return True
 
+    def receive_stdio(self, fd, condition):
+        try:
+            data = b"" if condition & (GLib.IO_HUP | GLib.IO_ERR) else os.read(fd, 64)
+        except BlockingIOError:
+            return True
+        except OSError:
+            data = b""
+        if not data:
+            self.hide()
+            Gtk.main_quit()
+            return False
+        for byte in data:
+            self.command(chr(byte))
+        return True
+
+    def attach_stdio(self, fd):
+        os.set_blocking(fd, False)
+        GLib.io_add_watch(fd, GLib.PRIORITY_DEFAULT,
+                          GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.receive_stdio)
+
     def connect(self):
         client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
@@ -261,6 +282,8 @@ if __name__ == "__main__":
     from gi.repository import Gdk, GLib, Gtk
 
     keyboard = Keyboard()
-    if keyboard.connect():
+    if sys.argv[1:] == ["--stdio"]:
+        keyboard.attach_stdio(sys.stdin.fileno())
+    elif keyboard.connect():
         GLib.timeout_add(500, keyboard.connect)
     Gtk.main()

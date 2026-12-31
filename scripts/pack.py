@@ -36,6 +36,8 @@ def load_manifest(project, expected_version=None):
         raise ValueError(f"version action resolved {expected_version!r}, got {version!r}")
     if spec["id"] != "io.gizlet.xfce" or spec["kind"] != "app" or spec["runtime"] != 1:
         raise ValueError("expected io.gizlet.xfce, kind app, runtime 1")
+    if spec.get("desktop_session") != "container":
+        raise ValueError("expected desktop_session = 'container'")
     if spec["icon"] != "store/icon.png":
         raise ValueError("expected store/icon.png")
     package, = spec["packages"]
@@ -48,8 +50,8 @@ def load_manifest(project, expected_version=None):
             raise ValueError("runtimes and permissions must be lists of unique strings")
     if "github.com/gizlet/runtime-westonpack" not in runtimes:
         raise ValueError("the desktop requires runtime-westonpack")
-    fields = ("id", "name", "names", "version", "kind", "category", "description", "descriptions",
-              "runtime", "platform", "color", "icon", "permissions")
+    fields = ("id", "name", "names", "version", "kind", "desktop_session", "category", "description",
+              "descriptions", "runtime", "platform", "color", "icon", "permissions")
     manifest = {key: spec[key] for key in fields if key in spec}
     return dict(manifest, **package, runtimes=runtimes, schema=3, memory_tier="heavy")
 

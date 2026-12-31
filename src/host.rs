@@ -25,6 +25,9 @@ pub fn signals() -> io::Result<()> {
             return Err(io::Error::last_os_error());
         }
     }
+    if unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) } == libc::SIG_ERR {
+        return Err(io::Error::last_os_error());
+    }
     Ok(())
 }
 pub fn stopped() -> bool {
@@ -40,8 +43,8 @@ fn read_metric(name: &str) -> io::Result<u64> {
 pub fn verify() -> io::Result<Limits> {
     let scope = format!("/sys/fs/cgroup{GROUP}");
     if env::var("GIZLET_APP_ID").as_deref() != Ok(APP)
-        || env::var("GIZLET_XFCE_GUARD").as_deref() != Ok("1")
-        || env::var("GIZLET_XFCE_CGROUP").as_deref() != Ok(&scope)
+        || env::var("GIZLET_DESKTOP_GUARD").as_deref() != Ok("1")
+        || env::var("GIZLET_DESKTOP_CGROUP").as_deref() != Ok(&scope)
         || !(20000..=59999).contains(&unsafe { libc::geteuid() })
         || unsafe { libc::prctl(libc::PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0) } != 1
     {
@@ -82,7 +85,7 @@ pub struct Paths {
 }
 
 fn namespace_fd() -> io::Result<File> {
-    let fd = env::var("GIZLET_XFCE_USERNS_FD")
+    let fd = env::var("GIZLET_DESKTOP_USERNS_FD")
         .ok()
         .and_then(|s| s.parse::<i32>().ok())
         .filter(|n| *n >= 3)
@@ -100,7 +103,7 @@ fn namespace_fd() -> io::Result<File> {
     {
         return Err(invalid("Invalid desktop namespace descriptor"));
     }
-    env::remove_var("GIZLET_XFCE_USERNS_FD");
+    env::remove_var("GIZLET_DESKTOP_USERNS_FD");
     Ok(handle)
 }
 
@@ -137,7 +140,10 @@ impl Drop for RuntimeDir {
 
 fn metrics(ipc: &Path, limits: Limits) -> io::Result<()> {
     let current = read_metric("memory.current")?;
-    let signal = fs::read_to_string("/run/gizlet/xfce-pressure").unwrap_or_default();
+    let pressure_path = env::var_os("GIZLET_DESKTOP_PRESSURE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/run/gizlet/desktop-pressure"));
+    let signal = fs::read_to_string(pressure_path).unwrap_or_default();
     let pressure = match signal.trim() {
         "exiting" => "exiting",
         "reclaimed" => "reclaimed",
@@ -171,6 +177,7 @@ impl Weston {
             .env("WESTON_DISABLE_XWAYLAND", "1")
             .env("CRUSTY_SHOW_CURSOR", "1")
             .env("XCURSOR_SIZE", "20")
+            .env("MALLOC_ARENA_MAX", "2")
             .env("WESTONWRAP_HEADLESS_FALLBACK", "0")
             .env_remove("WESTONWRAP_STATE_DIR")
             .env_remove("DISPLAY")
@@ -337,11 +344,14 @@ pub fn start() -> io::Result<()> {
         script: weston.join("westonwrap.sh"),
         runtime: runtime.0.clone(),
     };
-    let (socket, weston_pid) = compositor.start()?;
+    let (socket, weston_pid) = compositor
+        .start()
+        .map_err(|e| io::Error::new(e.kind(), format!("weston: {e}")))?;
     let mut pad = Command::new(env::current_exe()?)
         .arg("--pad")
         .env("GIZLET_XFCE_IPC", &ipc)
-        .spawn()?;
+        .spawn()
+        .map_err(|e| io::Error::new(e.kind(), format!("controller: {e}")))?;
     let language = if env::var("GIZLET_LANG")
         .unwrap_or_default()
         .starts_with("zh")

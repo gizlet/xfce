@@ -206,9 +206,11 @@ pub fn enter(ns: File, p: &Paths, run: fn(&str) -> io::Result<()>) -> io::Result
 
 fn media(p: &Paths, view: &Path) -> io::Result<()> {
     let media = view.join("media");
-    let volumes = Path::new("/run/gizlet/xfce-media");
+    let volumes = env::var_os("GIZLET_DESKTOP_MEDIA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/run/gizlet/desktop-media"));
     if volumes.is_dir() {
-        bind(volumes, &media)?;
+        bind(&volumes, &media)?;
         incoming(&media)?;
     } else {
         special("tmpfs", &media, SAFE | libc::MS_NOEXEC, "mode=0755,size=1m")?;
@@ -333,19 +335,20 @@ fn runtime(p: &Paths, view: &Path) -> io::Result<()> {
         .iter()
         .map(|v| format!("{v:02x}"))
         .collect::<String>();
-    for (name, data) in [
-        ("machine-id", format!("{mid}\n")),
-        ("resolv.conf", fs::read_to_string("/etc/resolv.conf")?),
-    ] {
+    let resolv = resolve_host_resolv_conf(Path::new("/etc/resolv.conf"))?;
+    let etc = view.join("etc");
+    for (name, data) in [("machine-id", format!("{mid}\n")), ("resolv.conf", resolv)] {
         let file = ipc.join(name);
         fs::write(&file, data)?;
-        file_bind(&file, &view.join("etc").join(name), NODEV | NOEXEC)?;
+        let dst = prepare_etc_bind_target(&etc, name)?;
+        file_bind(&file, &dst, NODEV | NOEXEC)?;
     }
     Ok(())
 }
 
 fn assemble(p: &Paths) -> io::Result<()> {
-    let layer = prepare_layer(&p.save, &p.key)?;
+    let layer = prepare_layer(&p.save, &p.key)
+        .map_err(|e| io::Error::new(e.kind(), format!("overlay layer: {e}")))?;
     if host::free_bytes(&p.save)? < HEADROOM {
         return Err(invalid("Insufficient storage left on the data partition"));
     }
@@ -389,9 +392,9 @@ fn assemble(p: &Paths) -> io::Result<()> {
     bind_ro(Path::new("/sys"), &view.join("sys"), NODEV | NOEXEC)?;
     special("tmpfs", &view.join("tmp"), SAFE, "size=64m,mode=1777")?;
     dir(&view.join("tmp/.X11-unix"), 0o1777, 0)?;
-    devices(&view)?;
-    media(p, &view)?;
-    runtime(p, &view)?;
+    devices(&view).map_err(|e| io::Error::new(e.kind(), format!("guest /dev: {e}")))?;
+    media(p, &view).map_err(|e| io::Error::new(e.kind(), format!("guest /media: {e}")))?;
+    runtime(p, &view).map_err(|e| io::Error::new(e.kind(), format!("guest /run: {e}")))?;
     env::set_current_dir(&view)?;
     let dot: &CStr = c".";
     // pivot_root stacks the old root on top of the new one. Detach that one
