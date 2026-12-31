@@ -93,6 +93,26 @@ class Defaults(TemporaryTest):
         self.assertIn('Command=/usr/local/bin/gizlet-ram', rc)
         self.assertIn('UpdatePeriod=1000', rc)
 
+    def test_session_memory_footprint_and_autostart_overrides(self):
+        xfce_session = ET.parse(XDG / CHANNELS / 'xfce4-session.xml')
+        self.assertEqual(prop(xfce_session, 'IsFailsafe'), 'true')
+        self.assertEqual(prop(xfce_session, 'Count'), '4')
+        commands = [
+            node.attrib['value']
+            for node in xfce_session.findall(".//property[@name='Failsafe']//value")
+        ]
+        self.assertEqual(commands, ['xfwm4', 'xfsettingsd', 'xfce4-panel', 'xfdesktop'])
+        for name in ('xfce4-notifyd.desktop', 'xdg-user-dirs.desktop'):
+            entry = configparser.ConfigParser(interpolation=None)
+            entry.read(XDG / 'autostart' / name, encoding='utf-8')
+            self.assertEqual(entry['Desktop Entry']['Hidden'], 'true')
+        launch_script = (LOCAL / 'bin/gizlet-session').read_text()
+        self.assertIn('ICEAUTHORITY="$XDG_RUNTIME_DIR/ICEauthority"', launch_script)
+        self.assertIn('NO_AT_BRIDGE=1', launch_script)
+        self.assertIn('MALLOC_ARENA_MAX=2', launch_script)
+        self.assertIn('fcitx5 -d --disable=', launch_script)
+        self.assertNotIn('gizlet-keyboard', launch_script)
+
     def test_menu_shortcuts(self):
         keys = ET.parse(XDG / CHANNELS / 'xfce4-keyboard-shortcuts.xml')
         self.assertEqual(prop(keys, '<Primary>Escape'), 'xfce4-popup-applicationsmenu')

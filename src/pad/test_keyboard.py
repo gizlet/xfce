@@ -65,6 +65,12 @@ class KeyboardTest(unittest.TestCase):
             self.assertEqual(layout.command(command), (key,))
         self.assertEqual(layout.command("?"), ())
 
+    def test_stdio_mode_supported_for_lazy_keyboard(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('sys.argv[1:] == ["--stdio"]', source)
+        self.assertIn("attach_stdio", source)
+        self.assertIn("Gtk.main_quit()", source)
+
 
 if __name__ == "__main__":
     unittest.main()

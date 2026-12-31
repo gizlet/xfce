@@ -1,7 +1,8 @@
 id = "io.gizlet.xfce"
 name = "Gizlet Desktop"
-version = "0.1.1"
+version = "0.2.0"
 kind = "app"
+desktop_session = "container"
 category = "app"
 subcategories = ["productivity", "developer", "utility"]
 description = "Use Xfce on your handheld with a controller or keyboard and mouse. Work with files, terminals and Debian software in a private environment. Requires a Gizlet OS build with the desktop memory guard and user mapping."

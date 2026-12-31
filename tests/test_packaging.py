@@ -20,6 +20,7 @@ id = "io.gizlet.xfce"
 name = "Gizlet Desktop"
 version = "0.1.0-dev.31"
 kind = "app"
+desktop_session = "container"
 category = "app"
 runtime = 1
 icon = "store/icon.png"
@@ -77,6 +78,7 @@ class PackageTest(unittest.TestCase):
         with zipfile.ZipFile(self.output) as archive:
             manifest = json.loads(archive.read("manifest.json"))
             self.assertEqual((manifest["schema"], manifest["kind"], manifest["memory_tier"]), (3, "app", "heavy"))
+            self.assertEqual(manifest["desktop_session"], "container")
             self.assertEqual(manifest["names"]["zh-CN"], "质子桌面")
             self.assertEqual(manifest["permissions"], ["fs.external"])
             self.assertEqual(manifest["runtimes"], ["github.com/gizlet/runtime-westonpack"])
@@ -111,7 +113,12 @@ class PackageTest(unittest.TestCase):
                 pack.load_manifest(self.root)
 
     def test_refuse_wrong_runtime_or_entry(self):
-        for spec in (SPEC.replace("bin/launch", "bin/other"), SPEC.replace("runtime-westonpack", "other")):
+        for spec in (
+            SPEC.replace("bin/launch", "bin/other"),
+            SPEC.replace("runtime-westonpack", "other"),
+            SPEC.replace('desktop_session = "container"\n', ""),
+            SPEC.replace('desktop_session = "container"', 'desktop_session = "guarded"'),
+        ):
             self.spec.write_text(spec)
             with self.assertRaises(ValueError):
                 pack.load_manifest(self.root)
